@@ -605,7 +605,7 @@ namespace Content.Client.Lobby.UI
         /// </summary>
         public void RefreshTraits()
         {
-            TraitsList.DisposeAllChildren();
+            TraitsList.RemoveAllChildren();
 
             var traits = _prototypeManager.EnumeratePrototypes<TraitPrototype>().OrderBy(t => Loc.GetString(t.Name)).ToList();
             TabContainer.SetTabTitle(3, Loc.GetString("humanoid-profile-editor-traits-tab"));
@@ -790,7 +790,7 @@ namespace Content.Client.Lobby.UI
 
         public void RefreshAntags()
         {
-            AntagList.DisposeAllChildren();
+            AntagList.RemoveAllChildren();
             var items = new[]
             {
                 ("humanoid-profile-editor-antag-preference-yes-button", 0),
@@ -994,7 +994,7 @@ namespace Content.Client.Lobby.UI
         /// </summary>
         public void RefreshJobs()
         {
-            JobList.DisposeAllChildren();
+            JobList.RemoveAllChildren();
             _jobCategories.Clear();
             _jobPriorities.Clear();
             _rankPriorities.Clear();
@@ -1212,7 +1212,7 @@ namespace Content.Client.Lobby.UI
                             }
                         }
 
-                        if (!_lowestRankSelectable)
+                        if (!job.AllowLowestRank && !_lowestRankSelectable)
                             rankOptions.SetItemDisabled(rankOptions.ItemCount - 1, true);
 
                         // If the job only has 1 rank there is nothing to choose.
@@ -1278,7 +1278,7 @@ namespace Content.Client.Lobby.UI
                 roleLoadout.AddLoadout(loadoutGroup, loadoutProto, _prototypeManager);
                 //RMC14 - Re-validate and recalculate points after changing the selected loadouts
                 roleLoadout.EnsureValid(Profile, session, collection);
-                //end RMC14 
+                //end RMC14
                 _loadoutWindow.RefreshLoadouts(roleLoadout, session, collection);
                 Profile = Profile?.WithLoadout(roleLoadout);
                 ReloadPreview();
@@ -1289,7 +1289,7 @@ namespace Content.Client.Lobby.UI
                 roleLoadout.RemoveLoadout(loadoutGroup, loadoutProto, _prototypeManager);
                 //RMC14 - Re-validate and recalculate points after changing the selected loadouts
                 roleLoadout.EnsureValid(Profile, session, collection);
-                //end RMC14 
+                //end RMC14
                 _loadoutWindow.RefreshLoadouts(roleLoadout, session, collection);
                 Profile = Profile?.WithLoadout(roleLoadout);
                 ReloadPreview();
@@ -1738,7 +1738,7 @@ namespace Content.Client.Lobby.UI
                 if (selectedIndex < 0)
                     selectedIndex = 0;
 
-                if (!_lowestRankSelectable && preferredRank is { } rank && rank == rankIds.Last())
+                if (!job.AllowLowestRank && !_lowestRankSelectable && preferredRank is { } rank && rank == rankIds.Last())
                 {
                     Profile = Profile?.WithRankPreference(jobID, null);
                     preferenceAdjusted = true;

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Linq;
 using Content.Shared._RMC14.Areas;
 using Content.Shared._RMC14.Atmos;
 using Content.Shared._RMC14.Bioscan;
@@ -36,30 +35,32 @@ using Robust.Shared.Timing;
 
 namespace Content.Shared._RMC14.Xenonids.ManageHive.Boons;
 
-public sealed class HiveBoonSystem : EntitySystem
+public sealed partial class HiveBoonSystem : EntitySystem
 {
-    [Dependency] private readonly SharedAppearanceSystem _appearance = default!;
-    [Dependency] private readonly AreaSystem _area = default!;
-    [Dependency] private readonly IComponentFactory _compFactory = default!;
-    [Dependency] private readonly IConfigurationManager _config = default!;
-    [Dependency] private readonly DialogSystem _dialog = default!;
-    [Dependency] private readonly SharedGameTicker _gameTicker = default!;
-    [Dependency] private readonly SharedXenoHiveSystem _hive = default!;
-    [Dependency] private readonly SharedMarineAnnounceSystem _marineAnnounce = default!;
-    [Dependency] private readonly SharedMindSystem _mind = default!;
-    [Dependency] private readonly MobStateSystem _mobState = default!;
-    [Dependency] private readonly INetManager _net = default!;
-    [Dependency] private readonly SharedPopupSystem _popup = default!;
-    [Dependency] private readonly IPrototypeManager _prototype = default!;
-    [Dependency] private readonly IRobustRandom _random = default!;
-    [Dependency] private readonly SharedRMCGameTickerSystem _rmcGameTicker = default!;
-    [Dependency] private readonly RMCMapSystem _rmcMap = default!;
-    [Dependency] private readonly RMCPlanetSystem _rmcPlanet = default!;
-    [Dependency] private readonly SharedRMCPlayTimeManager _rmcPlaytime = default!;
-    [Dependency] private readonly ISerializationManager _serialization = default!;
-    [Dependency] private readonly IGameTiming _timing = default!;
-    [Dependency] private readonly SharedXenoAnnounceSystem _xenoAnnounce = default!;
-    [Dependency] private readonly SharedAudioSystem _audio = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
+    [Dependency] private AreaSystem _area = default!;
+    [Dependency] private IComponentFactory _compFactory = default!;
+    [Dependency] private IConfigurationManager _config = default!;
+    [Dependency] private DialogSystem _dialog = default!;
+    [Dependency] private SharedGameTicker _gameTicker = default!;
+    [Dependency] private SharedXenoHiveSystem _hive = default!;
+    [Dependency] private SharedMarineAnnounceSystem _marineAnnounce = default!;
+    [Dependency] private SharedMindSystem _mind = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private INetManager _net = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private IPrototypeManager _prototype = default!;
+    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private SharedRMCGameTickerSystem _rmcGameTicker = default!;
+    [Dependency] private RMCMapSystem _rmcMap = default!;
+    [Dependency] private RMCPlanetSystem _rmcPlanet = default!;
+    [Dependency] private SharedRMCPlayTimeManager _rmcPlaytime = default!;
+    [Dependency] private ISerializationManager _serialization = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private SharedXenoAnnounceSystem _xenoAnnounce = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+
+    private const int KingFinalistCount = 2;
 
     private static readonly EntProtoId<HiveBoonDefinitionComponent> KingBoonId = "RMCHiveBoonKing";
     private static readonly EntProtoId<HiveKingCocoonComponent> KingCocoonId = "RMCHiveCocoonKing";
@@ -366,9 +367,11 @@ public sealed class HiveBoonSystem : EntitySystem
                 canVoteList.Add(uid);
         }
 
+        var title = Loc.GetString("rmc-boon-king-vote-title");
+        var message = Loc.GetString("rmc-boon-king-vote-message");
         foreach (var uid in canVoteList)
         {
-            _dialog.OpenOptions(uid, "Choose a sister", options, "Vote for a sister you wish to become the King.");
+            _dialog.OpenOptions(uid, title, options, message);
         }
 
         EnsureVote(cocoon);
@@ -408,6 +411,27 @@ public sealed class HiveBoonSystem : EntitySystem
         }
 
         canBeKing = true;
+    }
+
+    private List<(NetUserId User, int Votes)> GetKingCandidateOrder(HiveKingVoteComponent vote)
+    {
+        var candidates = new List<(NetUserId User, int Votes)>(vote.Votes.Count);
+        foreach (var (user, votes) in vote.Votes)
+        {
+            candidates.Add((user, votes));
+        }
+
+        // Shuffle before sorting so vote order doesn't decide ties
+        _random.Shuffle(candidates);
+        candidates.Sort(static (a, b) => b.Votes.CompareTo(a.Votes));
+
+        if (candidates.Count < KingFinalistCount)
+            return candidates;
+
+        var winnerIndex = _random.Next(KingFinalistCount);
+        (candidates[0], candidates[winnerIndex]) = (candidates[winnerIndex], candidates[0]);
+
+        return candidates;
     }
 
     public Entity<HiveKingVoteComponent> EnsureVote(EntityUid xeno)
@@ -477,7 +501,7 @@ public sealed class HiveBoonSystem : EntitySystem
     public void TryActivateBoon(Entity<ManageHiveComponent> manage, EntProtoId<HiveBoonDefinitionComponent> boon)
     {
         if (!_prototype.TryIndex(boon, out var boonProto) ||
-            !boonProto.TryGetComponent(out HiveBoonDefinitionComponent? boonComp, _compFactory))
+            !boonProto.TryComp(out HiveBoonDefinitionComponent? boonComp, _compFactory))
         {
             return;
         }
@@ -608,7 +632,7 @@ public sealed class HiveBoonSystem : EntitySystem
     private bool TryGetUnlockAt(Entity<HiveBoonsComponent> boons, EntProtoId<HiveBoonDefinitionComponent> boonId, out TimeSpan unlockAt)
     {
         if (!_prototype.TryIndex(boonId, out var boon) ||
-            !boon.TryGetComponent(out HiveBoonDefinitionComponent? boonComp, _compFactory))
+            !boon.TryComp(out HiveBoonDefinitionComponent? boonComp, _compFactory))
         {
             unlockAt = TimeSpan.Zero;
             return false;
@@ -637,7 +661,7 @@ public sealed class HiveBoonSystem : EntitySystem
         var boons = ImmutableArray.CreateBuilder<(EntityPrototype Prototype, HiveBoonDefinitionComponent Component)>();
         foreach (var prototype in _prototype.EnumeratePrototypes<EntityPrototype>())
         {
-            if (!prototype.TryGetComponent(out HiveBoonDefinitionComponent? comp, _compFactory))
+            if (!prototype.TryComp(out HiveBoonDefinitionComponent? comp, _compFactory))
                 continue;
 
             boons.Add((prototype, comp));
@@ -780,21 +804,22 @@ public sealed class HiveBoonSystem : EntitySystem
                 continue;
 
             var vote = EnsureVote(cocoonId);
-            var votes = new List<(NetUserId Id, int Votes)>();
-            foreach (var (user, userVotes) in vote.Comp.Votes)
-            {
-                votes.Add((user, userVotes));
-            }
+            var candidates = GetKingCandidateOrder(vote.Comp);
 
-            votes = votes.OrderByDescending(a => a.Votes).ToList();
             var king = SpawnAtPosition(cocoonComp.Spawn, cocoonId.ToCoordinates());
             _hive.SetSameHive(cocoonId, king);
             EnsureComp<HiveConstructionSuppressAnnouncementsComponent>(cocoonId);
+
             // Audio
-            _audio.PlayGlobal(cocoonComp.KingMusic, Filter.Broadcast(), true);
+            // RMC14 TODO Change RMCHijackSongComponent to something more generic. Having a component that
+            // exists only to adjust volume of music tied to the hijack volume slider is not ideal.
+            var song = _audio.PlayGlobal(cocoonComp.KingMusic, Filter.Broadcast(), true);
+            if (song?.Entity is { } songEnt)
+                EnsureComp<RMCHijackSongComponent>(songEnt);
+
             QueueDel(cocoonId);
 
-            foreach (var (user, _) in votes)
+            foreach (var (user, _) in candidates)
             {
                 _mind.ControlMob(user, king);
                 if (TryComp(king, out ActorComponent? actor) && actor.PlayerSession.UserId == user)

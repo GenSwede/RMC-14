@@ -1,7 +1,7 @@
 cm-ui-rmc14 = RMC14
 
 rmc-ui-options-cassettes-volume = Cassette volume:
-rmc-ui-options-hijack-song-volume = Hijack song volume:
+rmc-ui-options-hijack-song-volume = Hijack/King song volume:
 rmc-ui-options-xeno-ability-previews = Show xeno ability previews
 rmc-ui-options-marine-equipment-previews = Show marine equipment previews
 rmc-ui-options-post-death-chat-mute = Mute chat briefly after death
@@ -112,6 +112,7 @@ rmc-ui-damage-yourself = Enable being able to hurt yourself with melee and guns
 rmc-ui-hive-leader-tackle-xenos = Tackle other xenos as hive leader.
 rmc-ui-show-new-player-icons = Show new player icons as mentor or department head roles
 rmc-ui-larva-queue-victim-priority = Get priority to burst your own larva when nested
+rmc-ui-unrest-on-move = Automatically unrest as xeno when you try to move
 rmc-ui-xeno-night-vision-default = Xeno night vision default
 rmc-ui-xeno-night-vision-default-off = Off
 rmc-ui-xeno-night-vision-default-half = Half light
